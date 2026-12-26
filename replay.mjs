@@ -10,6 +10,7 @@ import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSy
 import assert from 'node:assert/strict';
 
 const root = dirname(fileURLToPath(import.meta.url));
+const python = process.platform === 'win32' ? 'python' : 'python3';
 const work = mkdtempSync(join(tmpdir(), 'jamproof-'));
 const publisher = join(work, 'publisher');
 const reader = join(work, 'reader');
@@ -82,7 +83,7 @@ async function search(config, stateRoot) {
     }
   };
   const timer = setTimeout(() => child.kill(), 30000);
-  let demo;
+  let demo, other;
   try {
     await call(1, 'initialize', { protocolVersion: '2025-11-25', capabilities: {}, clientInfo: {name:'jamproof',version:'1.0.0'} });
     send({ method: 'notifications/initialized' });
@@ -95,18 +96,19 @@ async function search(config, stateRoot) {
       assert.equal(hit.match, 'all', query);
       assert(hit.excerpt.includes('skills/' + name + '/SKILL.md'), query + ' returned ' + hit.excerpt.slice(0,80));
       assert.match(hit.receiptId, /^qr_[0-9a-f]+$/);
+      if (name === '02-paths') other = hit.receiptId;
       if (name === '05-binding') {
-        const example = JSON.parse(execFileSync('python3', ['-B', join(root, 'demo.py')], {
+        const example = JSON.parse(execFileSync(python, ['-B', join(root, 'demo.py')], {
           ...options(reader), encoding: 'utf8', timeout: 10000
         }));
         assert.equal(example.knolo_search, query);
         assert.equal(example.A_checks_on_B.decision, 'RETEST');
         assert(hit.excerpt.includes(example.A_checks_on_B.decision));
-        demo = hit.receiptId;
+        demo = { query, hit };
       }
       console.log(query + ' -> ' + name);
     }
-    return demo;
+    return { demo, other };
   } finally {
     clearTimeout(timer);
     child.stdin.end();
@@ -117,8 +119,17 @@ function verify(dir, image) {
   const bundle = join(dir, 'query.json');
   const check = cli('receipt', 'verify', bundle, '--pack', image);
   const cite = cli('receipt', 'cite', bundle, '--pack', image);
+  assert.equal(JSON.parse(check).ok, true);
   assert.equal(JSON.parse(cite).bundleSha256, 'sha256-' + sum(bundle));
   return { check, cite };
+}
+// A valid receipt can answer a different question about the same image.
+function matchDemo(dir, { query, hit }) {
+  const { receipt } = read(join(dir, 'query.json'));
+  assert.equal(receipt.query, query, 'Wrong demo question');
+  assert.equal(receipt.queryResult.resultRoot, hit.resultRoot, 'Wrong retrieval result');
+  const { objectId, start, end } = hit;
+  assert.deepEqual(receipt.returned, [{ objectId, start, end }], 'Wrong evidence span');
 }
 try {
   const mode = process.argv[2] ?? '--replay';
@@ -142,10 +153,18 @@ try {
   const config = join(reader, 'mount.json');
   cli('mount', 'add', 'sha256:' + sha256, '--path', image, '--policy', join(dir, 'policy.json'),
       '--config', config, '--id', 'playbook', '--agent', 'reviewer', '--audit-dir', join(reader, 'audit'));
-  const id = await search(config, stateRoot);
+  const { demo, other } = await search(config, stateRoot);
+  if (mode === '--replay') matchDemo(snapshot, demo);
+  const control = join(reader, 'other-query');
+  mkdirSync(control);
+  cli('receipt', 'export', other, '--config', config, '--out', join(control, 'query.json'));
+  verify(control, image);
+  assert.throws(() => matchDemo(control, demo), /Wrong demo question/);
+  console.log('The asset-path receipt verified but was rejected for the stale-build question.');
   const out = mode === '--record' ? dir : reader;
-  cli('receipt', 'export', id, '--config', config, '--out', join(out, 'query.json'));
+  cli('receipt', 'export', demo.hit.receiptId, '--config', config, '--out', join(out, 'query.json'));
   const { check, cite } = verify(out, image);
+  matchDemo(out, demo);
   assert.equal(JSON.parse(cite).pack.stateRoot, stateRoot);
   if (mode === '--record') {
     writeFileSync(join(dir, 'verify.json'), check + '\n');
@@ -153,6 +172,9 @@ try {
   }
   console.log('8/8 retrievals, local receipt export, verify and cite passed.');
   console.log('Image SHA-256', sha256, '\nState root', stateRoot);
+  if (process.argv.includes('--tests')) {
+    execFileSync(python, ['-B', '-m', 'unittest', 'discover'], { cwd: root, stdio: 'inherit' });
+  }
 } finally {
   rmSync(work, { recursive: true, force: true });
 }

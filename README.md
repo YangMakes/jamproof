@@ -6,7 +6,7 @@ A browser game passed its smoke tests. Someone replaced one icon, rebuilt the ZI
 
 ## Try the handoff
 
-Run with Python 3.10+ and Node 22+ from the repository root.
+Run with Python 3.10+ and Node 22+ from the repository root. Use `python` on Windows and `python3` on macOS or Linux.
 
 ```sh
 python3 -B demo.py
@@ -18,6 +18,8 @@ npm run rebuild
 1. The [demo](demo.py) overwrites the same temporary ZIP, changing the moon from gold to ivory. Expect `READY_FOR_REVIEW` for A and `RETEST` for B. No browser is launched.
 2. After dependency installation the checks run locally. [Replay](replay.mjs) checks the bundled receipt, pins the image, starts the published MCP server over stdio in a disposable home and checks the top hit for each of eight questions. It exports, verifies and cites a fresh receipt for `stale smoke evidence`. The Python suite also checks packaging and decision precedence.
 3. Rebuild compiles only the eight [source cards](pack/) with knolo-box in a second disposable home. It repeats the searches and receipt workflow without changing the shipped snapshot. No user skill directories, transcripts or game files enter the image.
+
+The replay checks the question, result root and exact evidence span against a fresh search. It also exports a genuine receipt for the asset-path question. That receipt verifies against the same image but must fail the stale-build check. The original image, receipt and both pins are unchanged. Git attributes preserve LF in the proof JSON and source cards so checkout settings cannot silently change those bytes.
 
 ## Use on a game you control
 

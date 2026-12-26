@@ -1,0 +1,4 @@
+# The citation addresses exact bundle bytes. The cards are inputs to the pinned image.
+proof/*.json text eol=lf
+pack/**/SKILL.md text eol=lf
+proof/*.v5 binary

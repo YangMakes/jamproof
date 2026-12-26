@@ -10,6 +10,6 @@
   "scripts": {
     "replay": "node replay.mjs",
     "rebuild": "node replay.mjs --rebuild",
-    "test": "node replay.mjs && python3 -B -m unittest discover"
+    "test": "node replay.mjs --replay --tests"
   }
 }
