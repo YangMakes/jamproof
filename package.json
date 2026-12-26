@@ -1,0 +1,15 @@
+{
+  "dependencies": {
+    "@knolo/box": "0.1.2",
+    "@knolo/cli": "6.2.11",
+    "@knolo/mcp": "0.2.4"
+  },
+  "name": "jamproof-local",
+  "private": true,
+  "license": "Apache-2.0",
+  "scripts": {
+    "replay": "node replay.mjs",
+    "rebuild": "node replay.mjs --rebuild",
+    "test": "node replay.mjs && python3 -B -m unittest discover"
+  }
+}
